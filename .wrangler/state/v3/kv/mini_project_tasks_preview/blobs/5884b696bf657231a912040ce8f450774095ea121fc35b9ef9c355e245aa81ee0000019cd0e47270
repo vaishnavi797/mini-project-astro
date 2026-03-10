@@ -1,0 +1,1 @@
+{"id":"42973d13-94b6-4041-b36a-c0c7c20a360f","title":"Add Theme Switcher","description":"Integrate a dark mode toggle using Tailwind CSS and local storage to save the user's preference.","priority":"medium","status":"in-progress","dueDate":1773705600000,"createdAt":1773030553032,"updatedAt":1773031158365}

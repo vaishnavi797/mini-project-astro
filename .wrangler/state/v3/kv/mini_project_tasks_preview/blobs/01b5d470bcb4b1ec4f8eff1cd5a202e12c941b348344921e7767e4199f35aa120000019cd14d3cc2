@@ -1,0 +1,1 @@
+{"id":"dc2caa67-6b94-4334-aa75-7c9f6952b483","title":"Debug Middleware Redirects","description":"Fix the issue where unauthenticated users can still access the /admin route by manually entering the URL.","priority":"low","status":"completed","dueDate":1800403200000,"createdAt":1773030462523,"updatedAt":1773038025916}

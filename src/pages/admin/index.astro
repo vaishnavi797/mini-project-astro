@@ -1,0 +1,294 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import type { Task, TaskStats } from '../types/task';
+
+const env = (Astro.locals as any).runtime.env;
+const kv = env.TASKS_KV;
+
+let tasks: Task[] = [];
+let stats: TaskStats = { total: 0, completed: 0, pending: 0 };
+
+if (kv) {
+  const { keys } = await kv.list({ prefix: 'task:' });
+  for (const key of keys) {
+    const task = await kv.get(key.name, 'json') as Task | null;
+    if (task) {
+      tasks.push(task);
+      stats.total++;
+      if (task.status === 'completed') stats.completed++;
+      else if (task.status === 'pending') stats.pending++;
+    }
+  }
+}
+
+tasks.sort((a, b) => b.createdAt - a.createdAt);
+---
+
+<Layout title="Admin Panel">
+	<div class="header">
+		<h1>Admin <span class="gradient-text">Management</span></h1>
+		<p class="text-muted">Master control for all team tasks and statistics.</p>
+	</div>
+
+	<div class="grid grid-cols-3 stats-row">
+		<div class="glass-card stat-item">
+			<span class="label">Total Tasks</span>
+			<span class="value">{stats.total}</span>
+		</div>
+		<div class="glass-card stat-item">
+			<span class="label">Success Rate</span>
+			<span class="value">{stats.total ? Math.round((stats.completed / stats.total) * 100) : 0}%</span>
+		</div>
+		<div class="glass-card stat-item">
+			<span class="label">Pending Action</span>
+			<span class="value">{stats.pending}</span>
+		</div>
+	</div>
+
+	<div class="glass-card table-container fade-in">
+		<table class="admin-table">
+			<thead>
+				<tr>
+					<th>Task Title</th>
+					<th>Priority</th>
+					<th>Status</th>
+					<th>Created At</th>
+					<th>Actions</th>
+				</tr>
+			</thead>
+			<tbody>
+				{tasks.map(task => (
+					<tr id={`row-${task.id}`}>
+						<td>
+							<div class="task-info">
+								<span class="title">{task.title}</span>
+								<span class="id">#{task.id.split('-')[0]}</span>
+							</div>
+						</td>
+						<td><span class={`badge badge-${task.priority}`}>{task.priority}</span></td>
+						<td><span class={`status-text status-${task.status}`}>{task.status}</span></td>
+						<td>{new Date(task.createdAt).toLocaleDateString()}</td>
+						<td>
+							<div class="table-actions">
+								<a href={`/tasks/${task.id}`} class="btn-icon" title="Edit">✎</a>
+								<button class="btn-icon delete-btn" data-id={task.id} title="Delete">🗑</button>
+							</div>
+						</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+
+		{tasks.length === 0 && (
+			<div class="empty-table">
+				<p>No tasks to manage.</p>
+			</div>
+		)}
+	</div>
+
+	<!-- Toast Notification -->
+	<div id="toast" class="toast" aria-live="polite"></div>
+
+	<!-- Custom Delete Confirmation Modal -->
+	<div id="deleteModal" class="modal-overlay" style="display:none;">
+		<div class="modal-box">
+			<div class="modal-icon">🗑️</div>
+			<h2 class="modal-title">Delete Task?</h2>
+			<p class="modal-msg">This action is <strong>permanent</strong> and cannot be undone. Are you sure you want to delete this task?</p>
+			<div class="modal-actions">
+				<button id="cancelDeleteBtn" class="btn btn-outline">Cancel</button>
+				<button id="confirmDeleteBtn" class="btn btn-danger">Yes, Delete</button>
+			</div>
+		</div>
+	</div>
+
+	<style>
+		.header {
+			margin-bottom: 2.5rem;
+		}
+		.gradient-text {
+			background: linear-gradient(to right, #6366f1, #a855f7);
+			-webkit-background-clip: text;
+			-webkit-text-fill-color: transparent;
+		}
+		.stats-row {
+			margin-bottom: 3rem;
+		}
+		.stat-item {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			padding: 2rem;
+			text-align: center;
+		}
+		.stat-item .label {
+			color: var(--text-muted);
+			font-size: 0.9rem;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+			margin-bottom: 0.5rem;
+		}
+		.stat-item .value {
+			font-size: 2.5rem;
+			font-weight: 800;
+		}
+		.table-container {
+			padding: 0;
+			overflow: hidden;
+		}
+		.admin-table {
+			width: 100%;
+			border-collapse: collapse;
+			text-align: left;
+		}
+		.admin-table th {
+			background: rgba(255, 255, 255, 0.03);
+			padding: 1.25rem 2rem;
+			font-weight: 600;
+			color: var(--text-muted);
+			font-size: 0.85rem;
+			text-transform: uppercase;
+		}
+		.admin-table td {
+			padding: 1.25rem 2rem;
+			border-top: 1px solid var(--glass-border);
+		}
+		.task-info {
+			display: flex;
+			flex-direction: column;
+		}
+		.task-info .title {
+			font-weight: 500;
+		}
+		.task-info .id {
+			font-size: 0.75rem;
+			color: var(--text-muted);
+		}
+		.status-text {
+			text-transform: capitalize;
+			font-size: 0.9rem;
+		}
+		.table-actions {
+			display: flex;
+			gap: 1rem;
+		}
+		.btn-icon {
+			background: none;
+			border: none;
+			color: var(--text-muted);
+			cursor: pointer;
+			font-size: 1.2rem;
+			transition: color 0.2s;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.btn-icon:hover {
+			color: var(--text);
+		}
+		.delete-btn:hover {
+			color: var(--danger);
+		}
+		.empty-table {
+			padding: 5rem;
+			text-align: center;
+			color: var(--text-muted);
+		}
+		/* Toast */
+		.toast {
+			position: fixed;
+			bottom: 2rem;
+			right: 2rem;
+			padding: 1rem 1.5rem;
+			border-radius: 0.75rem;
+			font-weight: 600;
+			font-size: 0.95rem;
+			z-index: 9999;
+			opacity: 0;
+			transform: translateY(20px);
+			transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+			pointer-events: none;
+		}
+		.toast.show { opacity: 1; transform: translateY(0); }
+		.toast.success { background: rgba(16,185,129,0.15); border: 1px solid #10b981; color: #34d399; }
+		.toast.error { background: rgba(239,68,68,0.15); border: 1px solid #ef4444; color: #f87171; }
+		/* Modal */
+		.modal-overlay {
+			position: fixed;
+			inset: 0;
+			background: rgba(0,0,0,0.6);
+			backdrop-filter: blur(6px);
+			z-index: 1000;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.modal-box {
+			background: rgba(30,41,59,0.95);
+			border: 1px solid rgba(255,255,255,0.15);
+			border-radius: 1.25rem;
+			padding: 2.5rem;
+			max-width: 420px;
+			width: 90%;
+			text-align: center;
+			box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+			animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+		}
+		@keyframes popIn {
+			from { transform: scale(0.85); opacity: 0; }
+			to { transform: scale(1); opacity: 1; }
+		}
+		.modal-icon { font-size: 3rem; margin-bottom: 1rem; }
+		.modal-title { font-size: 1.5rem; margin-bottom: 0.75rem; color: #f8fafc; }
+		.modal-msg { color: #94a3b8; margin-bottom: 2rem; line-height: 1.6; }
+		.modal-actions { display: flex; gap: 1rem; justify-content: center; }
+		.btn-danger { background: #ef4444; color: white; border: none; }
+		.btn-danger:hover { background: #dc2626; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(239,68,68,0.4); }
+	</style>
+
+	<script>
+		// Toast
+		function showToast(msg: string, type: 'success' | 'error') {
+			const t = document.getElementById('toast')!;
+			t.textContent = (type === 'success' ? '✅ ' : '❌ ') + msg;
+			t.className = `toast ${type}`;
+			requestAnimationFrame(() => t.classList.add('show'));
+			setTimeout(() => t.classList.remove('show'), 3000);
+		}
+
+		// Modal
+		const modal = document.getElementById('deleteModal')!;
+		const cancelBtn = document.getElementById('cancelDeleteBtn')!;
+		const confirmBtn = document.getElementById('confirmDeleteBtn')!;
+		let pendingId: string | null = null;
+
+		function openModal(id: string) { pendingId = id; modal.style.display = 'flex'; }
+		function closeModal() { modal.style.display = 'none'; pendingId = null; }
+
+		cancelBtn.addEventListener('click', closeModal);
+		modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+		confirmBtn.addEventListener('click', async () => {
+			if (!pendingId) return;
+			const id = pendingId;
+			closeModal();
+			try {
+				const res = await fetch(`/api/admin/tasks/${id}`, { method: 'DELETE' });
+				if (res.ok) {
+					document.getElementById(`row-${id}`)?.remove();
+					showToast('Task deleted successfully!', 'success');
+				} else {
+					showToast('Failed to delete task.', 'error');
+				}
+			} catch { showToast('Error connecting to server.', 'error'); }
+		});
+
+		// Wire up delete buttons
+		document.querySelectorAll('.delete-btn').forEach(btn => {
+			btn.addEventListener('click', () => {
+				const id = (btn as HTMLElement).dataset.id;
+				if (id) openModal(id);
+			});
+		});
+	</script>
+</Layout>

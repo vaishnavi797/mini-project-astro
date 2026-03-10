@@ -1,0 +1,1 @@
+{"id":"bf834f3d-972f-4eca-b367-f07849e8851c","title":"Integrate Cloudflare D1 Database","description":"Setup the connection between the Astro project and Cloudflare D1. Create the initial SQL schema for tasks and users to ensure data persistence.","priority":"high","status":"completed","dueDate":1808956800000,"createdAt":1773038272028,"updatedAt":1773038390538}

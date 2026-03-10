@@ -1,0 +1,130 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Create Task">
+	<div class="max-w-md">
+		<div class="header">
+			<h1>Create New <span class="gradient-text">Task</span></h1>
+			<p class="text-muted">Fill in the details below to assign a new task.</p>
+		</div>
+
+		<form id="createTaskForm" class="glass-card fade-in">
+			<div class="form-group">
+				<label for="title">Title</label>
+				<input type="text" id="title" name="title" class="input-field" placeholder="Task Title" required />
+			</div>
+
+			<div class="form-group">
+				<label for="description">Description</label>
+				<textarea id="description" name="description" class="input-field" rows="4" placeholder="Describe the task (min 10 characters)" required minlength="10"></textarea>
+			</div>
+
+			<div class="grid grid-cols-2" style="gap: 1rem">
+				<div class="form-group">
+					<label for="priority">Priority</label>
+					<select id="priority" name="priority" class="input-field">
+						<option value="low">Low</option>
+						<option value="medium" selected>Medium</option>
+						<option value="high">High</option>
+					</select>
+				</div>
+				<div class="form-group">
+					<label for="dueDate">Due Date</label>
+					<input type="date" id="dueDate" name="dueDate" class="input-field" required />
+				</div>
+			</div>
+
+			<div id="errorMessage" class="error-banner" style="display: none;"></div>
+
+			<button type="submit" class="btn btn-primary w-full">
+				<span id="btnText">Create Task</span>
+				<span id="btnLoader" style="display: none;">Creating...</span>
+			</button>
+		</form>
+	</div>
+
+	<style>
+		.max-w-md {
+			max-width: 600px;
+			margin: 0 auto;
+		}
+		.header {
+			margin-bottom: 2rem;
+			text-align: center;
+		}
+		.gradient-text {
+			background: linear-gradient(to right, #6366f1, #a855f7);
+			-webkit-background-clip: text;
+			-webkit-text-fill-color: transparent;
+		}
+		.form-group {
+			margin-bottom: 1.5rem;
+		}
+		label {
+			display: block;
+			margin-bottom: 0.5rem;
+			font-weight: 500;
+			color: var(--text-muted);
+		}
+		.w-full {
+			width: 100%;
+			justify-content: center;
+			margin-top: 1rem;
+		}
+		.error-banner {
+			background: rgba(239, 68, 68, 0.1);
+			border: 1px solid var(--danger);
+			color: #f87171;
+			padding: 0.75rem;
+			border-radius: 0.5rem;
+			margin-bottom: 1rem;
+			font-size: 0.9rem;
+		}
+	</style>
+
+	<script>
+		const form = document.getElementById('createTaskForm') as HTMLFormElement;
+		const errorMessage = document.getElementById('errorMessage');
+		const btnText = document.getElementById('btnText');
+		const btnLoader = document.getElementById('btnLoader');
+
+		// Set min date to today
+		const today = new Date().toISOString().split('T')[0];
+		(document.getElementById('dueDate') as HTMLInputElement).min = today;
+
+		form?.addEventListener('submit', async (e) => {
+			e.preventDefault();
+			if (!errorMessage || !btnText || !btnLoader) return;
+
+			errorMessage.style.display = 'none';
+			btnText.style.display = 'none';
+			btnLoader.style.display = 'inline';
+
+			const formData = new FormData(form);
+			const data = Object.fromEntries(formData.entries());
+
+			try {
+				const response = await fetch('/api/tasks', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(data)
+				});
+
+				const result = await response.json();
+
+				if (!response.ok) {
+					throw new Error(result.error || 'Failed to create task');
+				}
+
+				// Success
+				window.location.href = '/tasks';
+			} catch (err: any) {
+				errorMessage.textContent = err.message;
+				errorMessage.style.display = 'block';
+				btnText.style.display = 'inline';
+				btnLoader.style.display = 'none';
+			}
+		});
+	</script>
+</Layout>

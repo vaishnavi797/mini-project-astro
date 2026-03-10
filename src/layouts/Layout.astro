@@ -1,0 +1,84 @@
+---
+import '../styles/global.css';
+
+interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="description" content="Team Task Tracker - Manage your tasks efficiently" />
+		<meta name="viewport" content="width=device-width" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="generator" content={Astro.generator} />
+		<title>{title} | Team Task Tracker</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+	</head>
+	<body>
+		<nav class="navbar">
+			<div class="container nav-content">
+				<a href="/" class="logo">
+					<span class="logo-icon">⚡</span>
+					TaskFlow
+				</a>
+				<div class="nav-links">
+					<a href="/tasks">Tasks</a>
+					<a href="/tasks/create">Create</a>
+					<a href="/admin">Admin</a>
+				</div>
+			</div>
+		</nav>
+		<main class="container">
+			<slot />
+		</main>
+		<style>
+			.navbar {
+				border-bottom: 1px solid var(--glass-border);
+				padding: 1rem 0;
+				background: rgba(15, 23, 42, 0.8);
+				backdrop-filter: blur(8px);
+				position: sticky;
+				top: 0;
+				z-index: 100;
+			}
+			.nav-content {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				padding: 0 2rem;
+			}
+			.logo {
+				font-size: 1.5rem;
+				font-weight: 700;
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				background: linear-gradient(to right, #6366f1, #a855f7);
+				-webkit-background-clip: text;
+				-webkit-text-fill-color: transparent;
+			}
+			.logo-icon {
+				-webkit-text-fill-color: initial;
+			}
+			.nav-links {
+				display: flex;
+				gap: 2rem;
+			}
+			.nav-links a {
+				font-weight: 500;
+				color: var(--text-muted);
+				transition: color 0.2s;
+			}
+			.nav-links a:hover {
+				color: var(--text);
+			}
+		</style>
+	</body>
+</html>

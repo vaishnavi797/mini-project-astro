@@ -1,0 +1,197 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import type { Task } from '../../types/task';
+
+const env = (Astro.locals as any).runtime.env;
+const kv = env.TASKS_KV;
+
+let tasks: Task[] = [];
+
+if (kv) {
+  const { keys } = await kv.list({ prefix: 'task:' });
+  for (const key of keys) {
+    const task = await kv.get(key.name, 'json') as Task | null;
+    if (task) tasks.push(task);
+  }
+}
+
+// Initial Sort
+tasks.sort((a, b) => b.createdAt - a.createdAt);
+---
+
+<Layout title="All Tasks">
+	<div class="header">
+		<h1>All <span class="gradient-text">Tasks</span></h1>
+		<a href="/tasks/create" class="btn btn-primary">+ Create New</a>
+	</div>
+
+	<div class="glass-card controls">
+		<div class="filter-group">
+			<label>Status:</label>
+			<select id="statusFilter" class="input-field compact">
+				<option value="all">All Status</option>
+				<option value="pending">Pending</option>
+				<option value="in-progress">In Progress</option>
+				<option value="completed">Completed</option>
+			</select>
+		</div>
+		<div class="filter-group">
+			<label>Priority:</label>
+			<select id="priorityFilter" class="input-field compact">
+				<option value="all">All Priority</option>
+				<option value="low">Low</option>
+				<option value="medium">Medium</option>
+				<option value="high">High</option>
+			</select>
+		</div>
+		<div class="filter-group">
+			<label>Sort By:</label>
+			<select id="sortBy" class="input-field compact">
+				<option value="latest">Latest First</option>
+				<option value="dueDate">Due Date</option>
+			</select>
+		</div>
+	</div>
+
+	<div id="taskList" class="task-grid">
+		{tasks.map(task => (
+			<div class="glass-card task-card fade-in" data-status={task.status} data-priority={task.priority} data-created={task.createdAt} data-due={task.dueDate}>
+				<div class="card-header">
+					<span class={`badge badge-${task.priority}`}>{task.priority}</span>
+					<span class={`status-dot status-${task.status}`}>● {task.status.replace('-', ' ')}</span>
+				</div>
+				<div class="card-body">
+					<h3>{task.title}</h3>
+					<p>{task.description}</p>
+				</div>
+				<div class="card-footer">
+					<span class="due-date">📅 {new Date(task.dueDate).toLocaleDateString()}</span>
+					<a href={`/tasks/${task.id}`} class="btn btn-outline btn-sm">Manage</a>
+				</div>
+			</div>
+		))}
+	</div>
+
+	<style>
+		.header {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			margin-bottom: 2rem;
+		}
+		.gradient-text {
+			background: linear-gradient(to right, #6366f1, #a855f7);
+			-webkit-background-clip: text;
+			-webkit-text-fill-color: transparent;
+		}
+		.controls {
+			display: flex;
+			gap: 2rem;
+			margin-bottom: 2rem;
+			padding: 1rem 2rem;
+		}
+		.filter-group {
+			display: flex;
+			align-items: center;
+			gap: 0.75rem;
+		}
+		.compact {
+			margin-bottom: 0;
+			min-width: 150px;
+		}
+		.task-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+			gap: 1.5rem;
+		}
+		.task-card {
+			display: flex;
+			flex-direction: column;
+			gap: 1.25rem;
+			height: 100%;
+			transition: border-color 0.2s;
+		}
+		.task-card:hover {
+			border-color: var(--primary);
+		}
+		.card-header {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+		}
+		.status-dot {
+			font-size: 0.85rem;
+			font-weight: 500;
+		}
+		.card-body h3 {
+			margin-bottom: 0.75rem;
+			font-size: 1.25rem;
+		}
+		.card-body p {
+			color: var(--text-muted);
+			font-size: 0.95rem;
+			display: -webkit-box;
+			-webkit-line-clamp: 3;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
+		}
+		.card-footer {
+			margin-top: auto;
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			padding-top: 1rem;
+			border-top: 1px solid var(--glass-border);
+		}
+		.due-date {
+			font-size: 0.85rem;
+			color: var(--text-muted);
+		}
+		.btn-sm {
+			padding: 0.5rem 1rem;
+			font-size: 0.85rem;
+		}
+	</style>
+
+	<script>
+		const statusFilter = document.getElementById('statusFilter') as HTMLSelectElement;
+		const priorityFilter = document.getElementById('priorityFilter') as HTMLSelectElement;
+		const sortBy = document.getElementById('sortBy') as HTMLSelectElement;
+		const taskList = document.getElementById('taskList');
+		const taskCards = Array.from(document.querySelectorAll('.task-card')) as HTMLElement[];
+
+		function applyFilters() {
+			const status = statusFilter.value;
+			const priority = priorityFilter.value;
+			const sort = sortBy.value;
+
+			let filtered = taskCards.filter(card => {
+				const sMatch = status === 'all' || card.dataset.status === status;
+				const pMatch = priority === 'all' || card.dataset.priority === priority;
+				return sMatch && pMatch;
+			});
+
+			// Hide all
+			taskCards.forEach(c => c.style.display = 'none');
+
+			// Sort
+			filtered.sort((a, b) => {
+				if (sort === 'latest') {
+					return Number(b.dataset.created) - Number(a.dataset.created);
+				} else {
+					return Number(a.dataset.due) - Number(b.dataset.due);
+				}
+			});
+
+			// Show filtered and append in order
+			filtered.forEach(c => {
+				c.style.display = 'flex';
+				taskList?.appendChild(c);
+			});
+		}
+
+		statusFilter?.addEventListener('change', applyFilters);
+		priorityFilter?.addEventListener('change', applyFilters);
+		sortBy?.addEventListener('change', applyFilters);
+	</script>
+</Layout>
